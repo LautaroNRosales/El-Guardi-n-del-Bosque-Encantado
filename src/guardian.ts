@@ -28,6 +28,8 @@ import { edgePath } from './waypoints';
 import type {
   CellCoord,
   GuardianState,
+  GuardianTransitionEvent,
+  GuardianTransitionSink,
   NavigationMode,
   Pos,
   SearchAlgorithm,
@@ -52,6 +54,9 @@ export class Guardian {
   /** TRUE cuando toca al jugador (el juego decide la derrota). */
   caughtPlayer = false;
   lastKnown: CellCoord | null = null;
+  /** Telemetría observable de transiciones; no incluye datos privados. */
+  transitions: GuardianTransitionEvent[] = [];
+  onTransition: GuardianTransitionSink | null = null;
   /** Estadísticas del último cálculo de ruta (para F2 / explicar A* vs BFS). */
   lastExpanded = 0;
   lastPathLength = 0;
@@ -78,15 +83,25 @@ export class Guardian {
 
   private patrolNodeIndex = 0;
   private disturbanceQueue: CellCoord[] = [];
+  private elapsedMs = 0;
+  private currentSearchAlgorithm: SearchAlgorithm = 'astar';
+  private currentNavigationMode: NavigationMode = 'waypoints';
 
   constructor(grid: Grid, graph: WaypointGraph) {
     this.grid = grid;
     this.graph = graph;
-    const first = graph.nodes[graph.patrol[0]];
-    this.pos = { x: first.x + 0.5, y: first.y + 0.5 };
-    const next = graph.nodes[graph.patrol[1 % graph.patrol.length]];
-    this.facing = Math.atan2(next.y - first.y, next.x - first.x);
-    this.targetNodeIndex = graph.patrol[1 % graph.patrol.length];
+    const patrol = Array.isArray(graph.patrol) ? graph.patrol : [];
+    const firstNode =
+      graph.nodes[patrol[0]] ??
+      graph.nodes[0] ??
+      { x: Math.floor(grid.w / 2), y: Math.floor(grid.h / 2) };
+    this.pos = { x: firstNode.x + 0.5, y: firstNode.y + 0.5 };
+    const nextIndex = patrol.length > 0 ? patrol[1 % patrol.length] : undefined;
+    const nextNode = nextIndex !== undefined ? graph.nodes[nextIndex] : undefined;
+    this.facing = nextNode
+      ? Math.atan2(nextNode.y - firstNode.y, nextNode.x - firstNode.x)
+      : 0;
+    this.targetNodeIndex = nextIndex ?? patrol[0] ?? 0;
   }
 
   /** Consulta el camino activo restante (para el overlay F2). */
@@ -108,6 +123,9 @@ export class Guardian {
     searchAlgorithm: SearchAlgorithm,
     navigationMode: NavigationMode,
   ): void {
+    this.elapsedMs += Math.max(0, dt) * 1000;
+    this.currentSearchAlgorithm = searchAlgorithm;
+    this.currentNavigationMode = navigationMode;
     const perception = perceive(
       this.pos,
       this.facing,
@@ -199,7 +217,7 @@ export class Guardian {
 
     // Confirmación → persecución.
     if (p.seen || p.heard) {
-      this.state = 'chase';
+      this.setState('chase', 'alert_confirm_perception', 'p.seen || p.heard', 'confirmación de percepción');
       this.repathTimer = 0;
       this.pathNullTimer = 0;
       this.pathGoalKey = null;
@@ -229,7 +247,7 @@ export class Guardian {
 
     // Sin confirmación en 4 s → Vuelta a Patrulla.
     if (this.alertTimer >= ALERT_CONFIRM_SECONDS) {
-      this.state = 'return';
+      this.setState('return', 'alert_timeout', `alertTimer >= ${ALERT_CONFIRM_SECONDS}`, 'sin confirmación en 4 s');
       this.activePath = [];
       this.pathGoalKey = null;
     }
@@ -243,7 +261,7 @@ export class Guardian {
     void p;
     const goal = this.lastKnown;
     if (!goal) {
-      this.state = 'search';
+      this.setState('search', 'last_known_missing', '!lastKnown', 'no hay última posición conocida');
       this.initSearch();
       return;
     }
@@ -269,7 +287,7 @@ export class Guardian {
     }
 
     if (this.pathNullTimer >= PATH_NULL_WAIT_SECONDS) {
-      this.state = 'return';
+      this.setState('return', 'path_null_timeout', `pathNullTimer >= ${PATH_NULL_WAIT_SECONDS}`, 'destino inaccesible / sin camino', { inaccessible: true, goal });
       this.activePath = [];
       this.pathGoalKey = null;
       return;
@@ -279,7 +297,7 @@ export class Guardian {
       Math.hypot(goal.x + 0.5 - this.pos.x, goal.y + 0.5 - this.pos.y) < 0.35;
     const lostForAWhile = this.trailTimer > 0.6;
     if ((atGoal && lostForAWhile) || this.trailTimer >= TRAIL_LOST_SECONDS) {
-      this.state = 'search';
+      this.setState('search', 'visual_perception_lost', `(atGoal && lostForAWhile) || trailTimer >= ${TRAIL_LOST_SECONDS}`, 'visión perdida / rastro vencido', { goal });
       this.initSearch();
     }
   }
@@ -290,7 +308,7 @@ export class Guardian {
     searchAlgorithm: SearchAlgorithm,
   ): void {
     if (p.seen || p.heard) {
-      this.state = 'chase';
+      this.setState('chase', 'search_reacquire_perception', 'p.seen || p.heard', 're-percepción durante búsqueda');
       this.repathTimer = 0;
       this.pathGoalKey = null;
       this.activePath = [];
@@ -300,7 +318,7 @@ export class Guardian {
 
     this.searchTimer -= dt;
     if (this.searchTimer <= 0 || this.searchCells.length === 0) {
-      this.state = 'return';
+      this.setState('return', 'search_time_expired_or_empty', `searchTimer <= 0 || searchCells.length === 0`, 'búsqueda limitada agotada / sin celdas', { inaccessible: this.searchCells.length === 0 });
       this.activePath = [];
       this.pathGoalKey = null;
       return;
@@ -324,7 +342,7 @@ export class Guardian {
         }
       }
       if (!placed) {
-        this.state = 'return';
+        this.setState('return', 'search_cells_unreachable', 'no reachable searchCells', 'todas las celdas de búsqueda inaccesibles', { inaccessible: true });
         return;
       }
     }
@@ -342,7 +360,7 @@ export class Guardian {
     searchAlgorithm: SearchAlgorithm,
   ): void {
     if (p.seen || p.heard) {
-      this.state = 'chase';
+      this.setState('chase', 'return_reacquire_perception', 'p.seen || p.heard', 're-percepción durante retorno');
       this.repathTimer = 0;
       this.pathGoalKey = null;
       this.activePath = [];
@@ -353,7 +371,7 @@ export class Guardian {
     if (this.activePath.length === 0) {
       const path = this.computePath(searchAlgorithm, this.graph.nodes[target]);
       if (!path) {
-        this.state = 'patrol'; // no hay camino: quedarse en celda válida
+        this.setState('patrol', 'return_path_null', '!path', 'no hay camino a patrulla; quedarse en celda válida', { inaccessible: true, goal: this.graph.nodes[target] ?? null });
         return;
       }
       this.setPath(path);
@@ -362,7 +380,7 @@ export class Guardian {
     if (arrived) {
       this.patrolNodeIndex = this.graph.patrol.indexOf(target);
       if (this.patrolNodeIndex < 0) this.patrolNodeIndex = 0;
-      this.state = 'patrol';
+      this.setState('patrol', 'return_node_reached', 'arrived', 'punto de patrulla alcanzado', { patrolNodeIndex: this.patrolNodeIndex, targetNodeIndex: target });
       this.activePath = [];
     }
   }
@@ -370,27 +388,63 @@ export class Guardian {
   // ------------------------------------------------------------ patrulla
 
   private patrolWaypoints(dt: number): void {
+    const patrol = this.graph.patrol ?? [];
+    if (patrol.length === 0) {
+      this.emitPatrolTelemetry('patrol_no_valid_node', 'patrol.length === 0', 'sin puntos de patrulla', { inaccessible: true });
+      return;
+    }
+
+    this.patrolNodeIndex = ((this.patrolNodeIndex % patrol.length) + patrol.length) % patrol.length;
+    const from = patrol[this.patrolNodeIndex];
+    const to = patrol[(this.patrolNodeIndex + 1) % patrol.length];
+
+    if (!this.isValidPatrolNode(from) || !this.isValidPatrolNode(to)) {
+      this.emitPatrolTelemetry('patrol_target_inaccessible', 'isValidPatrolNode(from) && isValidPatrolNode(to)', 'nodo de patrulla no transitable', { inaccessible: true, targetNodeIndex: to, goal: this.graph.nodes[to] ?? null });
+      return;
+    }
+
+    this.targetNodeIndex = to;
     if (this.activePath.length === 0) {
-      const from = this.graph.patrol[this.patrolNodeIndex];
-      const to = this.graph.patrol[(this.patrolNodeIndex + 1) % this.graph.patrol.length];
-      this.targetNodeIndex = to;
       const path = edgePath(this.graph, from, to);
       if (path.length === 0) {
-        this.patrolNodeIndex = (this.patrolNodeIndex + 1) % this.graph.patrol.length;
+        const next = (this.patrolNodeIndex + 1) % patrol.length;
+        this.emitPatrolTelemetry('patrol_edge_missing', 'edgePath(...).length > 0', 'enlace vacío / destino inaccesible', { inaccessible: true, targetNodeIndex: to, goal: this.graph.nodes[to] ?? null, recalculated: false });
+        this.patrolNodeIndex = next;
         return;
       }
       this.setPath(path);
+      this.emitPatrolTelemetry('patrol_edge_selected', 'edgePath(...).length > 0', 'enlace válido', { inaccessible: false, targetNodeIndex: to, goal: this.graph.nodes[to] ?? null, pathValid: true, pathLength: path.length, conserved: false });
     }
+
     const arrived = this.followPath(dt, GUARDIAN_PATROL_SPEED);
     if (arrived) {
-      this.patrolNodeIndex = (this.patrolNodeIndex + 1) % this.graph.patrol.length;
+      this.patrolNodeIndex = (this.patrolNodeIndex + 1) % patrol.length;
       this.activePath = [];
+      this.emitPatrolTelemetry('patrol_node_reached', 'arrived', 'punto de patrulla alcanzado', { patrolNodeIndex: this.patrolNodeIndex, targetNodeIndex: to });
+      if (this.patrolNodeIndex === 0) {
+        this.emitPatrolTelemetry('patrol_cycle_completed', 'patrolNodeIndex === 0', 'ciclo completado', { patrolNodeIndex: this.patrolNodeIndex });
+      }
     }
   }
 
   private patrolGrid(dt: number, searchAlgorithm: SearchAlgorithm): void {
+    const patrol = this.graph.patrol ?? [];
+    if (patrol.length === 0) {
+      this.emitPatrolTelemetry('patrol_no_valid_node', 'patrol.length === 0', 'sin puntos de patrulla', { inaccessible: true });
+      return;
+    }
+
     this.repathTimer -= dt;
-    const to = this.graph.patrol[(this.patrolNodeIndex + 1) % this.graph.patrol.length];
+    this.patrolNodeIndex = ((this.patrolNodeIndex % patrol.length) + patrol.length) % patrol.length;
+    const to = patrol[(this.patrolNodeIndex + 1) % patrol.length];
+
+    if (!this.isValidPatrolNode(to)) {
+      this.emitPatrolTelemetry('patrol_target_inaccessible', 'isValidPatrolNode(to)', 'objetivo no transitable', { inaccessible: true, targetNodeIndex: to, goal: this.graph.nodes[to] ?? null });
+      this.patrolNodeIndex = (this.patrolNodeIndex + 1) % patrol.length;
+      this.activePath = [];
+      return;
+    }
+
     this.targetNodeIndex = to;
     const goal = this.graph.nodes[to];
 
@@ -399,25 +453,31 @@ export class Guardian {
       if (path) {
         this.setPath(path);
         this.repathTimer = 1.2;
+        this.emitPatrolTelemetry('patrol_route_recalculated', 'computePath(...)', 'ruta válida', { inaccessible: false, targetNodeIndex: to, goal, pathValid: true, pathLength: path.length, recalculated: true, conserved: false });
       } else {
-        // Objetivo inalcanzable: saltarlo.
-        this.patrolNodeIndex = (this.patrolNodeIndex + 1) % this.graph.patrol.length;
+        // Objetivo inalcanzable: no atravesar; saltarlo con telemetría.
+        this.emitPatrolTelemetry('patrol_target_inaccessible', 'computePath(...) !== null', 'objetivo inalcanzable', { inaccessible: true, targetNodeIndex: to, goal, pathValid: false });
+        this.patrolNodeIndex = (this.patrolNodeIndex + 1) % patrol.length;
         this.activePath = [];
         return;
       }
     }
     const arrived = this.followPath(dt, GUARDIAN_PATROL_SPEED);
     if (arrived) {
-      this.patrolNodeIndex = (this.patrolNodeIndex + 1) % this.graph.patrol.length;
+      this.patrolNodeIndex = (this.patrolNodeIndex + 1) % patrol.length;
       this.activePath = [];
       this.repathTimer = 0;
+      this.emitPatrolTelemetry('patrol_node_reached', 'arrived', 'punto de patrulla alcanzado', { patrolNodeIndex: this.patrolNodeIndex, targetNodeIndex: to });
+      if (this.patrolNodeIndex === 0) {
+        this.emitPatrolTelemetry('patrol_cycle_completed', 'patrolNodeIndex === 0', 'ciclo completado', { patrolNodeIndex: this.patrolNodeIndex });
+      }
     }
   }
 
   // ------------------------------------------------------------ helpers
 
   private startAlert(source: CellCoord, isDisturbance: boolean): void {
-    this.state = 'alert';
+    this.setState('alert', isDisturbance ? 'disturbance' : 'perception', isDisturbance ? 'disturbanceQueue' : 'p.seen || p.heard', 'alerta / investigación', { source });
     this.alertTimer = 0;
     this.alertSource = { x: source.x + 0.5, y: source.y + 0.5 };
     this.alertIsDisturbance = isDisturbance;
@@ -475,6 +535,67 @@ export class Guardian {
       }
     }
     return best;
+  }
+
+  private setState(
+    to: GuardianState,
+    event: string,
+    guard: string,
+    reason: string,
+    extra: Partial<GuardianTransitionEvent> = {},
+  ): void {
+    const from = this.state;
+    this.state = to;
+    this.emitTransition(from, to, event, guard, reason, extra);
+  }
+
+  private emitPatrolTelemetry(
+    event: string,
+    guard: string,
+    reason: string,
+    extra: Partial<GuardianTransitionEvent> = {},
+  ): void {
+    this.emitTransition(this.state, this.state, event, guard, reason, { hito: 'H4.1', ...extra });
+  }
+
+  private emitTransition(
+    from: GuardianState,
+    to: GuardianState,
+    event: string,
+    guard: string,
+    reason: string,
+    extra: Partial<GuardianTransitionEvent> = {},
+  ): void {
+    const transition: GuardianTransitionEvent = {
+      hito: extra.hito ?? 'H4.1-H4.5',
+      from,
+      to,
+      event,
+      guard,
+      reason,
+      atMs: this.elapsedMs,
+      pos: { ...this.pos },
+      facing: this.facing,
+      lastKnown: this.lastKnown ? { ...this.lastKnown } : null,
+      patrolNodeIndex: this.patrolNodeIndex,
+      targetNodeIndex: this.targetNodeIndex,
+      pathValid: this.activePath.length > 0,
+      pathLength: this.activePath.length,
+      recalculated: false,
+      conserved: this.activePath.length > 0,
+      inaccessible: false,
+      algorithm: this.currentSearchAlgorithm,
+      navigationMode: this.currentNavigationMode,
+      ...extra,
+    };
+    this.transitions.push(transition);
+    this.onTransition?.(transition);
+  }
+
+  private isValidPatrolNode(index: number | undefined): boolean {
+    if (index === undefined || !Number.isInteger(index)) return false;
+    const node = this.graph.nodes[index];
+    return !!node && this.grid.isWalkable(node.x, node.y);
   }
 
   private computePath(

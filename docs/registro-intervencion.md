@@ -1,0 +1,35 @@
+# Registro de intervención
+
+No incluye claves, datos privados, secretos ni razonamientos internos del modelo.
+
+## Registro
+
+| # | Instrucción resumida | Acción / herramienta | Resultado observable | Decisión humana / nota |
+|---|---|---|---|---|
+| 1 | Analizar `docs/promptdemuestra.md` como punto de partida | `read docs/promptdemuestra.md` | Contenido leído; fases, restricciones, orden de salida | No modificar; no implementar |
+| 2 | Proponer empezar Fase 1 read-only | Consulta al usuario | Usuario confirma continuar | Sólo lectura |
+| 3 | Confirmar constantes y puntos de patrulla propuestos | Mensaje del usuario | Usuario confirma constantes/puntos | Base confirmada; sin inventar valores |
+| 4 | Verificar proceso contra `docs/reglasparcial.md` | `read docs/reglasparcial.md`, `read docs/promptdemuestra.md`, `glob`, `grep`, `read` de `README`, `GDD`, `package.json`, `specs`, `src`, `test` | No cumple plenamente; faltan artefactos, permisos, evidencia, registro, revisión; hay brechas técnicas | Reformular antes de implementar |
+| 5 | No pasar a implementación sin artefactos | Plan reformulado | Condiciones de detención listadas | No implementar todavía |
+| 6 | Usuario dice “Crea lo que sea necesario para continuar” | `write` documental + `edit` corrección | Crear `AGENTS.md`, `docs/arquitectura.md`, `docs/permisos-recomendados.md`, `docs/auditoria-repositorio.md`, `docs/especificacion.md`, `docs/plan.md`, `docs/registro-intervencion.md`, `docs/evidencia-pruebas.md`, `docs/informe-final.md` | No código existente modificado; no comandos; no dependencias; no red; no secretos; no publicación |
+| 7 | Sistema indica instrucciones `AGENTS.md` | Lectura de instrucciones generadas | Aplicar `AGENTS.md` | Español; proceso `reglasparcial`; permisos mínimos; restricciones técnicas |
+| 8 | Usuario confirma ambigüedades y pregunta si se puede continuar con el plan del parcial | Revisar `docs/reglasparcial.md`, `docs/especificacion.md`, `docs/auditoria-repositorio.md`, `docs/plan.md`, `docs/permisos-recomendados.md`; registrar confirmación | Artefactos obligatorios presentes; etapas `Definir antes de editar` y `Explorar y planificar` completas; evidencia y revisión final pendientes | No habilitar escritura en `src/`/`test/` sin aprobación explícita de permisos/lista de archivos/comandos; no inventar |
+| 9 | Usuario confirma permisos, pide permiso para commits/push y comenzar plan del parcial | `edit src/guardian.ts`, `edit src/types.ts`, `edit test/guardian.test.ts`; `npm.cmd run test`; `npm.cmd run build` | H4.1 implementado parcialmente; telemetría `GuardianTransitionEvent`; robustez `patrol=[]`, nodo no transitable, edge vacío; **217 tests passed**; **build OK**; `dist/` generado por build; docs actualizados | Permiso commits/push **solicitado, no otorgado**; no commit/push; H4.1 no cierra H4.1–H4.5; separación completa pendiente |
+
+## Correcciones
+- Corregida enumeración de puntos de patrulla en `docs/especificacion.md`: **8 puntos**, no 9.
+- No se declara `npm run test` ejecutado.
+
+## Acciones rechazadas / no realizadas
+- No implementar código todavía.
+- No modificar `src/`.
+- No modificar `test/`.
+- No modificar `GDD.md`.
+- No modificar `docs/promptdemuestra.md` ni `docs/reglasparcial.md`.
+- No modificar `dist/`, `node_modules/`, `package-lock.json`, `package.json`, `tsconfig.json`, `vite.config.ts`.
+- No ejecutar comandos.
+- No instalar dependencias.
+- No usar red.
+- No acceder a secretos.
+- No publicar.
+- No hacer commits/push/tags sin permiso explícito. En esta intervención se solicita permiso para commits/push, pero no se ha recibido ni se ha usado.

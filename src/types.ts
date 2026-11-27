@@ -18,6 +18,34 @@ export type GuardianState =
 export type SearchAlgorithm = 'astar' | 'bfs';
 export type NavigationMode = 'grid' | 'waypoints';
 
+/** Telemetría observable de una transición del Guardián. */
+export interface GuardianTransitionEvent {
+  hito?: string;
+  from: GuardianState;
+  to: GuardianState;
+  event: string;
+  guard: string;
+  reason: string;
+  atMs: number;
+  pos: Pos;
+  facing: number;
+  lastKnown: CellCoord | null;
+  investigationTarget?: CellCoord | null;
+  goal?: CellCoord | null;
+  patrolNodeIndex?: number;
+  targetNodeIndex?: number;
+  pathValid?: boolean;
+  pathLength?: number;
+  recalculated?: boolean;
+  conserved?: boolean;
+  inaccessible?: boolean;
+  algorithm?: SearchAlgorithm;
+  navigationMode?: NavigationMode;
+  source?: CellCoord | Pos | null;
+}
+
+export type GuardianTransitionSink = (event: GuardianTransitionEvent) => void;
+
 export interface CellCoord {
   x: number;
   y: number;

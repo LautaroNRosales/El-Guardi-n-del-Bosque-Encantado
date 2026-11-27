@@ -85,3 +85,58 @@ describe('guardia: percepción y captura (simulación)', () => {
     expect(guardian.state).toBe('alert');
   });
 });
+
+describe('H4.1 patrulla cíclica + telemetría', () => {
+  it('patrulla un ciclo con enlace válido y emite telemetría observable', () => {
+    const grid = new Grid(9, 9, 'grass');
+    const graph: WaypointGraph = {
+      nodes: [{ x: 0, y: 4 }, { x: 8, y: 4 }],
+      edges: new Map([['0-1', [{ x: 0, y: 4 }, { x: 8, y: 4 }]]]),
+      patrol: [0, 1],
+    };
+    const guardian = new Guardian(grid, graph);
+    const player = new Player({ x: 8, y: 8 });
+    player.hidden = true; // sin percepción válida: se prueba H4.1, no H4.2/H4.3
+    const seen: string[] = [];
+    guardian.onTransition = (event) => seen.push(event.event);
+
+    simulate(guardian, player, 10);
+
+    expect(guardian.state).toBe('patrol');
+    expect(seen).toContain('patrol_edge_selected');
+    expect(seen).toContain('patrol_node_reached');
+    expect(guardian.transitions.some((e) => e.hito === 'H4.1')).toBe(true);
+    expect(guardian.transitions.every((e) => typeof e.atMs === 'number')).toBe(true);
+  });
+
+  it('no atraviesa obstáculos ni se bloquea ante destino inaccesible', () => {
+    const grid = new Grid(9, 9, 'grass');
+    grid.set(8, 4, 'tree');
+    const graph: WaypointGraph = {
+      nodes: [{ x: 0, y: 4 }, { x: 8, y: 4 }],
+      edges: new Map(),
+      patrol: [0, 1],
+    };
+    const guardian = new Guardian(grid, graph);
+    const player = new Player({ x: 8, y: 8 });
+    player.hidden = true;
+
+    guardian.update(1 / 60, player, 'astar', 'waypoints');
+
+    expect(guardian.state).toBe('patrol');
+    expect(guardian.transitions.some((e) => e.event === 'patrol_target_inaccessible' && e.inaccessible === true)).toBe(true);
+    expect(guardian.transitions.every((e) => e.pathValid !== true)).toBe(true);
+  });
+
+  it('soporta patrulla vacía sin lanzar y con telemetría', () => {
+    const grid = new Grid(9, 9, 'grass');
+    const graph: WaypointGraph = { nodes: [], edges: new Map(), patrol: [] };
+    const guardian = new Guardian(grid, graph);
+    const player = new Player({ x: 8, y: 8 });
+    player.hidden = true;
+
+    expect(() => guardian.update(1 / 60, player, 'astar', 'waypoints')).not.toThrow();
+    expect(guardian.state).toBe('patrol');
+    expect(guardian.transitions.some((e) => e.event === 'patrol_no_valid_node')).toBe(true);
+  });
+});
