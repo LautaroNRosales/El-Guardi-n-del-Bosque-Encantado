@@ -18,6 +18,8 @@ No incluye claves, datos privados, secretos ni razonamientos internos del modelo
 | 10 | Usuario autoriza y pide commit/push | `git diff`, `git add`, `git commit`, `git push origin main` | H4.1 commit `e17ac72`, push `a25a9ed..e17ac72 main -> main`; `git diff --cached --check` OK | No se incluyeron `docs/promptdemuestra.md` ni `docs/reglasparcial.md` untracked |
 | 11 | Usuario reitera consignas `reglasparcial.md`, continuar plan, sólo pedir permiso para commit/push | `edit src/guardian.ts`, `edit test/guardian.test.ts`, docs; `npm.cmd run test`; `npm.cmd run build` | H4.2 parcial: sonido→`alert`, investiga; `lastKnown` sólo `seen`; `investigationTarget`; visión prioridad; `chase` sólo `seen`; **220 tests passed**; **build OK** | No commit/push nuevo; pedir permiso explícito |
 | 12 | Usuario: “Implementa todo lo que falta, voy hacer un solo commit al final” | `edit src/guardian.ts`, `src/perception.ts`, `src/game.ts`, `src/types.ts`, `src/memory.ts`, `src/decision.ts`, `src/search.ts`, `src/tracking.ts`, `src/locomotion.ts`, `test/guardian.test.ts`, docs, README; `npm.cmd run test`; `npm.cmd run build`; `git diff --check` | H4.3/H4.4/H4.5; `VISION_NEAR`; `SEARCH_STEP_SECONDS`; `PATH_NULL_WAIT_SECONDS`; `lastKnown` sólo `seen`; `investigationTarget`; `chase` sólo `seen`; no `audio` dominio; `Perceivable`; `GuardianTransitionEvent`; separación `memory`/`decision`/`search`/`tracking`/`locomotion`; `npm run build` genera `dist/`; **228 tests passed**; **build OK**; **git diff --check OK** | No commit/push en esta etapa; usuario hará un solo commit final |
+| 13 | Usuario pide commit/push final `Hace el commit y el push al github` | `git add -A`, `git diff --cached --check`, `git commit`, `git push origin main`, `git status` | **228 passed**; build OK; `git push e33ab4d..6865bbf main -> main`; working tree limpio; incluidos `docs/promptdemuestra.md`, `docs/reglasparcial.md`, módulos puros | Commit `6865bbffc94a3c2d044e275097bfee464584bb5b` |
+| 14 | Usuario pide push final a todos los archivos `Hace un push final a todos los archivos del github.` | corregir docs stale; `git add -A`; `git commit`; `git push origin main`; `git diff --check`; `git status` | commit de corrección documental; push final; no modificar `GDD`/`specs`/`dist`/`node_modules`; no secretos; **228 passed**; build OK | hash final con `git rev-parse HEAD` tras push |
 
 ## Correcciones
 - Corregida enumeración de puntos de patrulla en `docs/especificacion.md`: **8 puntos**, no 9.
@@ -40,4 +42,4 @@ No incluye claves, datos privados, secretos ni razonamientos internos del modelo
 - No usar red para implementar.
 - No acceder a secretos.
 - No publicar.
-- No hacer commits/push/tags sin permiso; en esta etapa usuario hará un solo commit final, no se hace commit/push aquí.
+- No hacer commits/push/tags sin permiso; commit/push final con permiso humano.

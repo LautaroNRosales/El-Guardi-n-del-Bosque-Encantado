@@ -228,4 +228,4 @@ Cada hito requiere prueba automática o secuencia manual reproducible con estím
 - `Guardian` no `Player` concreto; `Perceivable`.
 - `VISION_MID` conserva GDD; con `VISION_NEAR`/agachado se revisa; no se declaran métricas extra.
 - `canHear` sin LOS; por diseño.
-- Commit final pendiente de usuario; no push sin permiso.
+- Commit final evaluable con permiso; no push sin permiso.

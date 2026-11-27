@@ -1,7 +1,7 @@
 # Plan
 
 ## Estado
-H4.1–H4.5 implementados. Código pequeño, revisable, con pruebas. Validación `npm.cmd run test` → **228 passed**; `npm.cmd run build` → **OK**. No se hace commit ni push en esta intervención; usuario hará un solo commit final. Baseline previa `a25a9ed`; commits previos `e17ac72`, `e33ab4d`; commit final pendiente.
+H4.1–H4.5 implementados. Código pequeño, revisable, con pruebas. Validación `npm.cmd run test` → **228 passed**; `npm.cmd run build` → **OK**. Commit/push con permiso. Baseline previa `a25a9ed`; commits previos `e17ac72`, `e33ab4d`, `6865bbffc94a3c2d044e275097bfee464584bb5b`; commit final evaluable `git rev-parse HEAD`.
 
 ## Reformulación de proceso
 
@@ -31,7 +31,7 @@ H4.1–H4.5 implementados. Código pequeño, revisable, con pruebas. Validación
 No modificado. Confirmar que `docs/especificacion.md` no contradice `GDD.md`, `specs/*`, `docs/reglasparcial.md`. `docs/promptdemuestra.md` punto de partida.
 
 ### Permisos
-Ver `docs/permisos-recomendados.md`. Permiso humano para `src/`/`test/`, `npm run test`, `npm run build`. No dependencias, no red para implementar, no publicación, no secretos. No commit/push en esta etapa; usuario hará un solo commit final.
+Ver `docs/permisos-recomendados.md`. Permiso humano para `src/`/`test/`, `npm run test`, `npm run build`. No dependencias, no red para implementar, no publicación, no secretos. Commits/push sin permiso no; commit/push final con permiso.
 
 ---
 

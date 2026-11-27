@@ -5,7 +5,7 @@
 - Carpeta raíz: `C:\Users\Usuario\Documents\UNIVERSIDAD\3 AÑO\2026\2 Cuatrimestre\PIAPC\El Guardian del Bosque Encantado`.
 - Baseline previa conocida: `a25a9ed`.
 - Commits previos con permiso: `e17ac72` (H4.1), `e33ab4d` (H4.2), rama `main`, remoto `origin`.
-- No se hace nuevo commit ni push en esta intervención; usuario hará **un solo commit final**. Commit final pendiente.
+- Commit/push con permiso; commit final evaluable `git rev-parse HEAD`.
 - `docs/promptdemuestra.md` y `docs/reglasparcial.md` pueden estar **sin trackear**; no se incluyen automáticamente.
 - No se modifica `GDD.md`, `specs/*`, `dist/`, `node_modules/`, `package.json`, `package-lock.json`, `tsconfig.json`, `vite.config.ts`.
 - No se agregan dependencias, no se usa red para implementar, no se accede a secretos, no se publica.
@@ -92,4 +92,4 @@
 - `VISION_MID` conserva `GDD`, pero con `VISION_NEAR`/agachado se revisa; no se declaran métricas extra.
 - `canHear` no requiere LOS; por diseño.
 - No se declara `Guardian` como única función pura; facade + módulos puros.
-- Commit final pendiente de usuario; no push sin permiso.
+- Commit final evaluable con permiso; no push sin permiso.

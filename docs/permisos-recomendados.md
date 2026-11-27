@@ -23,7 +23,7 @@ Permitidos sólo si están documentados o autorizados:
 - `npm run test`
 - `npm run build`
 - `npm run dev` / `npm run preview` sólo con aprobación para ejecución local
-No permitido: `npm install`, `npm ci`, `npm publish`, comandos no documentados, red para implementar, publicación, acceso a secretos, eliminación, commits/push/tags sin permiso. Usuario autoriza un solo commit final; esta intervención no hace commit/push.
+No permitido: `npm install`, `npm ci`, `npm publish`, comandos no documentados, red para implementar, publicación, acceso a secretos, eliminación, commits/push/tags sin permiso. Commit/push final con permiso humano.
 
 ## Fuera de alcance permanente
 - no agregar dependencias;
