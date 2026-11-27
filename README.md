@@ -91,13 +91,18 @@ src/
 ├─ mapgen.ts        # generación del bosque + validación BFS + carve (siempre jugable)
 ├─ waypoints.ts     # red de waypoints (A* + union-find) y ciclo de patrulla
 ├─ player.ts        # movimiento, correr, agacharse, esconderse, canal de altar
-├─ guardian.ts      # FSM de 5 estados + navegación seleccionable + captura
-├─ perception.ts    # cono 90°, LOS por obstáculos, oído por ruido
-├─ game.ts          # mundo: render, HUD (panel Métodos, R), prompts, F1–F3, win/lose
+├─ guardian.ts      # FSM de 5 estados + navegación seleccionable + captura; sin audio/DOM; telemetría
+├─ perception.ts    # cono 90°, LOS por obstáculos, oído por ruido, VISION_NEAR
+├─ memory.ts        # memoria pura: lastKnown sólo seen; investigationTarget sonido
+├─ decision.ts      # decisión pura: seen/heard; chase sólo visión válida
+├─ search.ts        # búsqueda pura A*/BFS + BFS-area
+├─ tracking.ts      # seguimiento puro de ruta
+├─ locomotion.ts    # locomoción pura
+├─ game.ts          # mundo: render, HUD (panel Métodos, R), prompts, F1–F3, win/lose, audio adapter
 ├─ screens.ts       # menú y overlays de victoria/derrota
 └─ audio.ts         # WebAudio procedural (sin assets)
 
-test/               # vitest: 212 tests (mapgen×100 semillas, A*/BFS/carve/LOS,
+test/               # vitest: 228 tests (mapgen×100 semillas, A*/BFS/carve/LOS,
                     # y simulación de la FSM: detectar→alerta→perseguir→capturar)
 specs/              # especificaciones que guiaron el desarrollo
 ```
@@ -133,4 +138,4 @@ specs/              # especificaciones que guiaron el desarrollo
 npm run test
 ```
 
-212 tests: validez del mapa en 100 semillas (camino inicio→altares→portal siempre existe), optimalidad de A\*, equivalencia A\*/BFS con costos uniformes, cobertura del barrido BFS, bloqueo de línea de visión, reparación «carve», y **simulación de la FSM** (detectar → alerta → persecución → captura; no-detección con muro; escondido = invisible; perturbación de altar → investiga).
+228 tests: validez del mapa en 100 semillas (camino inicio→altares→portal siempre existe), optimalidad de A\*, equivalencia A\*/BFS con costos uniformes, cobertura del barrido BFS, bloqueo de línea de visión, reparación «carve», y **simulación de la FSM H4.1–H4.5** (patrulla cíclica; investigar sonido; `lastKnown` sólo visión; `chase` sólo `seen`; búsqueda temporal; regreso válido; destino inaccesible; telemetría; no-detección con muro; escondido = invisible; perturbación de altar → investiga).

@@ -219,9 +219,13 @@ No incluir secretos, datos privados, input no relacionado ni razonamientos inter
 Cada hito requiere prueba automática o secuencia manual reproducible con estímulo + resultado observable/probado, transición, ruta válida, memoria conservada, fallo explícito ante destino inaccesible, camino principal + caso límite, comando, resultado, commit/versión.
 
 ## Brechas actuales
-- H4.1/H4.2 reformulado: `lastKnown` sólo con `seen`; `investigationTarget` para sonido; `chase` sólo con `seen`.
-- `VISION_NEAR` no se usa todavía.
-- `SEARCH_STEP_SECONDS` no se usa todavía.
-- `updateSearch` re-cue sólo con `seen`; sonido en `search` no pisa `lastKnown`; no se declara re-investigación sonora completa.
-- H4.1/H4.2 añaden telemetría por transición; schema `GuardianTransitionEvent`; pendiente validar H4.3–H4.5 y revisión final.
-- no hay separación completa de capas; `Guardian` combina responsabilidades e importa `audio`.
+- H4.1–H4.5 implementados; `lastKnown` sólo con `seen`; `investigationTarget` para sonido; `chase` sólo con `seen`; `updateSearch` re-cue visual→`chase`, sonido→`alert`, no pisa `lastKnown`.
+- `VISION_NEAR` implementado.
+- `SEARCH_STEP_SECONDS` implementado.
+- Telemetría `GuardianTransitionEvent`; schema validado con `npm.cmd run test`; `transitions` + `onTransition`.
+- Separación: `memory`, `decision`, `search`, `tracking`, `locomotion`, `perception`; `Guardian` facade/orquestador; no `audio` en dominio.
+- `PATH_NULL_WAIT_SECONDS`, `REPATH_SECONDS`, `TRAIL_LOST_SECONDS`, `SEARCH_SECONDS`, `SEARCH_RADIUS`, `ALERT_CONFIRM_SECONDS`; inaccesible no obstáculos/no bloqueo.
+- `Guardian` no `Player` concreto; `Perceivable`.
+- `VISION_MID` conserva GDD; con `VISION_NEAR`/agachado se revisa; no se declaran métricas extra.
+- `canHear` sin LOS; por diseño.
+- Commit final pendiente de usuario; no push sin permiso.

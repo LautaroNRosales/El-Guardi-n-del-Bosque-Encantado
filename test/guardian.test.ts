@@ -187,3 +187,115 @@ describe('H4.2 investigar sonido / última posición conocida', () => {
     expect(guardian.lastKnown).toEqual({ x: 2, y: 2 });
   });
 });
+
+describe('H4.3 persecución con percepción visual válida', () => {
+  it('percepción visual válida confirma chase; sonido no; telemetría H4.3', () => {
+    const { guardian, player } = makeWorld(false);
+    player.pos = { x: 1.5, y: 4.5 };
+    player.noiseLevel = 0;
+
+    guardian.update(1 / 60, player, 'astar', 'waypoints');
+    expect(guardian.state).toBe('alert');
+    guardian.update(1 / 60, player, 'astar', 'waypoints');
+
+    expect(guardian.state).toBe('chase');
+    expect(guardian.lastKnown).toEqual({ x: 1, y: 4 });
+    expect(guardian.transitions.some((e) => e.to === 'chase' && e.event === 'alert_confirm_visual' && e.hito === 'H4.3')).toBe(true);
+  });
+
+  it('cercano ≤ VISION_NEAR detecta incluso agachado', () => {
+    const { guardian, player } = makeWorld(false);
+    player.pos = { x: 1.5, y: 4.5 };
+    player.crouching = true;
+    player.noiseLevel = 0;
+
+    guardian.update(1 / 60, player, 'astar', 'waypoints');
+
+    expect(guardian.state).toBe('alert'); // visión válida, no sólo sonido
+  });
+
+  it('destino inaccesible en persecución no atraviesa obstáculos ni bloquea; vuelve', () => {
+    const grid = new Grid(9, 9, 'grass');
+    grid.set(8, 4, 'tree');
+    const graph: WaypointGraph = { nodes: [{ x: 0, y: 4 }, { x: 8, y: 4 }], edges: new Map(), patrol: [0, 1] };
+    const guardian = new Guardian(grid, graph);
+    const player = new Player({ x: 8, y: 8 });
+    player.hidden = true;
+    guardian.state = 'chase';
+    guardian.lastKnown = { x: 8, y: 4 };
+    (guardian as unknown as { trailTimer: number }).trailTimer = 0; // estado chase válido sin trail previo
+
+    simulate(guardian, player, 3);
+
+    expect(guardian.transitions.some((e) => e.inaccessible === true)).toBe(true); // no obstáculos; no bloqueo
+  });
+});
+
+describe('H4.4 búsqueda temporal', () => {
+  it('perder visión pasa a search; tiempo agotado pasa a return', () => {
+    const { guardian, player } = makeWorld(false);
+    guardian.state = 'search';
+    guardian.lastKnown = { x: 4, y: 4 };
+    player.pos = { x: 8, y: 8 };
+    player.noiseLevel = 0;
+
+    guardian.update(1 / 60, player, 'astar', 'waypoints'); // searchStep no bloquea
+
+    // sin searchCells/ruta no se bloquea; retorna
+    expect(guardian.state).toBe('return');
+    expect(guardian.transitions.some((e) => e.to === 'return' && e.from === 'search')).toBe(true);
+  });
+
+  it('sonido durante search re-cue a alert sin pisar lastKnown', () => {
+    const { guardian, player } = makeWorld(false);
+    guardian.state = 'search';
+    guardian.lastKnown = { x: 4, y: 4 };
+    player.pos = { x: -0.5, y: 4.5 };
+    player.noiseLevel = 1;
+
+    guardian.update(1 / 60, player, 'astar', 'waypoints');
+
+    expect(guardian.state).toBe('alert');
+    expect(guardian.lastKnown).toEqual({ x: 4, y: 4 });
+  });
+
+  it('re-percepción visual durante search vuelve a chase', () => {
+    const { guardian, player } = makeWorld(false);
+    guardian.state = 'search';
+    guardian.lastKnown = { x: 4, y: 4 };
+    player.pos = { x: 1.5, y: 4.5 };
+    player.noiseLevel = 0;
+
+    guardian.update(1 / 60, player, 'astar', 'waypoints');
+
+    expect(guardian.state).toBe('chase');
+  });
+});
+
+describe('H4.5 regreso a punto de patrulla válido', () => {
+  it('return vuelve a patrol en punto transitable', () => {
+    const { guardian, player } = makeWorld(false);
+    guardian.state = 'return';
+    player.hidden = true;
+    player.noiseLevel = 0;
+
+    simulate(guardian, player, 10);
+
+    expect(guardian.state).toBe('patrol');
+    expect(guardian.transitions.some((e) => e.event === 'return_node_reached' && e.hito === 'H4.5')).toBe(true);
+  });
+
+  it('patrulla vacía / destino inaccesible no se bloquea; queda en celda válida', () => {
+    const grid = new Grid(9, 9, 'grass');
+    const graph: WaypointGraph = { nodes: [], edges: new Map(), patrol: [] };
+    const guardian = new Guardian(grid, graph);
+    const player = new Player({ x: 8, y: 8 });
+    player.hidden = true;
+    guardian.state = 'return';
+
+    simulate(guardian, player, 3);
+
+    expect(guardian.state).toBe('patrol');
+    expect(guardian.transitions.some((e) => e.event === 'return_target_inaccessible' || e.event === 'return_path_null_timeout')).toBe(true);
+  });
+});

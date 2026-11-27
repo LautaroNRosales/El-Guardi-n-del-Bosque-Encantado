@@ -18,13 +18,18 @@ import {
   REPATH_SECONDS,
   SEARCH_RADIUS,
   SEARCH_SECONDS,
+  SEARCH_STEP_SECONDS,
   TRAIL_LOST_SECONDS,
 } from './config';
 import { Grid } from './grid';
-import { astar, bfs, bfsArea } from './pathfinding';
 import { normalizeAngle, perceive, type PerceptionResult } from './perception';
-import { audio } from './audio';
 import { edgePath } from './waypoints';
+import { updateMemory } from './memory';
+import { canConfirmChase, canReacquireChase, hasPerception, hasValidVisual } from './decision';
+import type { Perceivable } from './perception';
+import { findPath, isWalkableCell, searchCells as findSearchCells } from './search';
+import { moveToward } from './locomotion';
+import { setPath as trackingSetPath } from './tracking';
 import type {
   CellCoord,
   GuardianState,
@@ -35,7 +40,6 @@ import type {
   SearchAlgorithm,
   WaypointGraph,
 } from './types';
-import type { Player } from './player';
 
 export const STATE_LABEL: Record<GuardianState, string> = {
   patrol: 'Calmo',
@@ -82,6 +86,7 @@ export class Guardian {
   private searchTimer = 0;
   private searchCells: CellCoord[] = [];
   private searchIndex = 0;
+  private searchStepTimer = 0;
 
   private patrolNodeIndex = 0;
   private disturbanceQueue: CellCoord[] = [];
@@ -121,7 +126,7 @@ export class Guardian {
 
   update(
     dt: number,
-    player: Player,
+    player: Perceivable,
     searchAlgorithm: SearchAlgorithm,
     navigationMode: NavigationMode,
   ): void {
@@ -141,18 +146,15 @@ export class Guardian {
     );
 
     const playerCell = { x: Math.floor(player.pos.x), y: Math.floor(player.pos.y) };
-    if (perception.seen) {
-      // Visión prioridad sobre sonido. lastKnown sólo cambia con percepción visual válida.
-      this.lastKnown = playerCell;
-      this.investigationTarget = null;
-      this.trailTimer = 0;
-    } else if (perception.heard) {
-      // Sonido re-cue para investigar; NO actualiza lastKnown visual.
-      this.investigationTarget = playerCell;
-      this.trailTimer += dt;
-    } else {
-      this.trailTimer += dt;
-    }
+    const memory = updateMemory(
+      { lastKnown: this.lastKnown, investigationTarget: this.investigationTarget, trailTimer: this.trailTimer },
+      perception,
+      playerCell,
+      dt,
+    );
+    this.lastKnown = memory.lastKnown;
+    this.investigationTarget = memory.investigationTarget;
+    this.trailTimer = memory.trailTimer;
 
     switch (this.state) {
       case 'patrol':
@@ -189,11 +191,12 @@ export class Guardian {
     searchAlgorithm: SearchAlgorithm,
     navigationMode: NavigationMode,
   ): void {
-    if (p.seen || p.heard) {
-      const source = p.seen
+    if (hasPerception(p)) {
+      const visual = hasValidVisual(p);
+      const source = visual
         ? this.lastKnown!
         : this.investigationTarget!;
-      this.startAlert(source, false, !p.seen, p.seen ? 'visual_perception' : 'auditory_perception');
+      this.startAlert(source, false, !visual, visual ? 'visual_perception' : 'auditory_perception');
       return;
     }
     const disturbance = this.disturbanceQueue.shift();
@@ -225,13 +228,12 @@ export class Guardian {
     }
 
     // Confirmación visual válida → persecución. Sonido no confirma chase por sí solo.
-    if (p.seen) {
+    if (canConfirmChase(p)) {
       this.setState('chase', 'alert_confirm_visual', 'p.seen', 'confirmación visual válida', { hito: 'H4.3' });
       this.repathTimer = 0;
       this.pathNullTimer = 0;
       this.pathGoalKey = null;
       this.activePath = [];
-      audio.chaseSting();
       return;
     }
 
@@ -316,16 +318,31 @@ export class Guardian {
     p: PerceptionResult,
     searchAlgorithm: SearchAlgorithm,
   ): void {
-    if (p.seen) {
+    if (canReacquireChase(p)) {
       this.setState('chase', 'search_reacquire_visual', 'p.seen', 're-percepción visual durante búsqueda', { hito: 'H4.3' });
       this.repathTimer = 0;
       this.pathGoalKey = null;
       this.activePath = [];
-      audio.chaseSting();
+      return;
+    }
+
+    // Sonido durante búsqueda re-cue para investigar; no pisa lastKnown.
+    if (p.heard) {
+      const source = this.investigationTarget ?? {
+        x: Math.floor(this.pos.x),
+        y: Math.floor(this.pos.y),
+      };
+      this.setState('alert', 'search_auditory_perception', 'p.heard', 'sonido durante búsqueda', { hito: 'H4.2', source, investigationTarget: source });
+      this.alertTimer = 0;
+      this.alertSource = { x: source.x + 0.5, y: source.y + 0.5 };
+      this.alertIsDisturbance = true;
+      this.activePath = [];
+      this.pathGoalKey = null;
       return;
     }
 
     this.searchTimer -= dt;
+    this.searchStepTimer += dt;
     if (this.searchTimer <= 0 || this.searchCells.length === 0) {
       this.setState('return', 'search_time_expired_or_empty', `searchTimer <= 0 || searchCells.length === 0`, 'búsqueda limitada agotada / sin celdas', { inaccessible: this.searchCells.length === 0 });
       this.activePath = [];
@@ -336,7 +353,7 @@ export class Guardian {
     if (this.searchIndex >= this.searchCells.length) {
       this.searchIndex = 0; // sigue quedandole tiempo: re-barre
     }
-    if (this.activePath.length === 0) {
+    if (this.activePath.length === 0 && this.searchStepTimer >= SEARCH_STEP_SECONDS) {
       // Saltar celdas inalcanzables.
       let attempts = 0;
       let placed = false;
@@ -350,6 +367,7 @@ export class Guardian {
           attempts++;
         }
       }
+      this.searchStepTimer = 0;
       if (!placed) {
         this.setState('return', 'search_cells_unreachable', 'no reachable searchCells', 'todas las celdas de búsqueda inaccesibles', { inaccessible: true });
         return;
@@ -360,6 +378,7 @@ export class Guardian {
     if (arrived) {
       this.searchIndex++;
       this.activePath = [];
+      this.searchStepTimer = 0;
     }
   }
 
@@ -368,28 +387,36 @@ export class Guardian {
     p: PerceptionResult,
     searchAlgorithm: SearchAlgorithm,
   ): void {
-    if (p.seen) {
+    if (canReacquireChase(p)) {
       this.setState('chase', 'return_reacquire_visual', 'p.seen', 're-percepción visual durante retorno', { hito: 'H4.3' });
       this.repathTimer = 0;
       this.pathGoalKey = null;
       this.activePath = [];
-      audio.chaseSting();
       return;
     }
     const target = this.nearestPatrolNode();
+    const goal = target !== null ? this.graph.nodes[target] ?? null : null;
     if (this.activePath.length === 0) {
-      const path = this.computePath(searchAlgorithm, this.graph.nodes[target]);
+      const path = target !== null ? this.computePath(searchAlgorithm, goal) : null;
       if (!path) {
-        this.setState('patrol', 'return_path_null', '!path', 'no hay camino a patrulla; quedarse en celda válida', { inaccessible: true, goal: this.graph.nodes[target] ?? null });
+        // Destino inaccesible: no atravesar; esperar PATH_NULL_WAIT_SECONDS; no bloquearse.
+        this.pathNullTimer += dt;
+        const inaccessibleEvent = target === null ? 'return_target_inaccessible' : 'return_path_null';
+        this.emitTransition('return', 'return', inaccessibleEvent, 'target valid && path exists', 'punto de patrulla inaccesible / sin camino', { hito: 'H4.5', inaccessible: true, goal, pathValid: false });
+        if (this.pathNullTimer >= PATH_NULL_WAIT_SECONDS) {
+          this.setState('patrol', 'return_path_null_timeout', `pathNullTimer >= ${PATH_NULL_WAIT_SECONDS}`, 'sin camino a patrulla; quedarse en celda válida', { hito: 'H4.5', inaccessible: true, goal });
+        }
         return;
       }
       this.setPath(path);
     }
     const arrived = this.followPath(dt, GUARDIAN_RETURN_SPEED);
     if (arrived) {
-      this.patrolNodeIndex = this.graph.patrol.indexOf(target);
+      const patrol = this.graph.patrol ?? [];
+      this.patrolNodeIndex = target !== null ? patrol.indexOf(target) : 0;
       if (this.patrolNodeIndex < 0) this.patrolNodeIndex = 0;
-      this.setState('patrol', 'return_node_reached', 'arrived', 'punto de patrulla alcanzado', { patrolNodeIndex: this.patrolNodeIndex, targetNodeIndex: target });
+      this.pathNullTimer = 0;
+      this.setState('patrol', 'return_node_reached', 'arrived', 'punto de patrulla alcanzado', { hito: 'H4.5', patrolNodeIndex: this.patrolNodeIndex, targetNodeIndex: target ?? 0 });
       this.activePath = [];
     }
   }
@@ -501,7 +528,6 @@ export class Guardian {
     this.alertIsDisturbance = investigate;
     this.activePath = [];
     this.pathGoalKey = null;
-    audio.alertSting();
   }
 
   private initSearch(): void {
@@ -510,10 +536,9 @@ export class Guardian {
       x: Math.floor(this.pos.x),
       y: Math.floor(this.pos.y),
     };
-    this.searchCells = bfsArea(this.grid, center, SEARCH_RADIUS).filter(
-      (c) => !(c.x === center.x && c.y === center.y),
-    );
+    this.searchCells = findSearchCells(this.grid, center, SEARCH_RADIUS);
     this.searchIndex = 0;
+    this.searchStepTimer = 0;
     this.activePath = [];
     this.pathGoalKey = null;
   }
@@ -541,10 +566,12 @@ export class Guardian {
     return { x: cx, y: cy }; // sin salida (no debería ocurrir)
   }
 
-  private nearestPatrolNode(): number {
-    let best = this.graph.patrol[0];
+  private nearestPatrolNode(): number | null {
+    const patrol = this.graph.patrol ?? [];
+    let best: number | null = null;
     let bestD = Infinity;
-    for (const idx of this.graph.patrol) {
+    for (const idx of patrol) {
+      if (!this.isValidPatrolNode(idx)) continue;
       const n = this.graph.nodes[idx];
       const d = Math.hypot(n.x + 0.5 - this.pos.x, n.y + 0.5 - this.pos.y);
       if (d < bestD) {
@@ -564,6 +591,7 @@ export class Guardian {
   ): void {
     const from = this.state;
     this.state = to;
+    if (to === 'return') this.pathNullTimer = 0;
     this.emitTransition(from, to, event, guard, reason, extra);
   }
 
@@ -613,54 +641,45 @@ export class Guardian {
 
   private isValidPatrolNode(index: number | undefined): boolean {
     if (index === undefined || !Number.isInteger(index)) return false;
-    const node = this.graph.nodes[index];
-    return !!node && this.grid.isWalkable(node.x, node.y);
+    return isWalkableCell(this.grid, this.graph.nodes[index]);
   }
 
   private computePath(
     searchAlgorithm: SearchAlgorithm,
-    goal: CellCoord,
+    goal: CellCoord | null | undefined,
   ): CellCoord[] | null {
+    if (!isWalkableCell(this.grid, goal)) return null;
     const start = {
       x: Math.floor(this.pos.x),
       y: Math.floor(this.pos.y),
     };
-    const res =
-      searchAlgorithm === 'astar'
-        ? astar(this.grid, start, goal)
-        : bfs(this.grid, start, goal);
-    this.lastExpanded = res?.visited ?? 0;
-    this.lastPathLength = res?.path.length ?? 0;
-    return res?.path ?? null;
+    const res = findPath(this.grid, start, goal, searchAlgorithm);
+    this.lastExpanded = res.visited;
+    this.lastPathLength = res.path?.length ?? 0;
+    return res.path;
   }
 
   private setPath(path: CellCoord[]): void {
-    this.activePath = path;
     const cur = {
       x: Math.floor(this.pos.x),
       y: Math.floor(this.pos.y),
     };
-    this.pathIndex =
-      path.length > 0 && path[0].x === cur.x && path[0].y === cur.y ? 1 : 0;
+    const tracked = trackingSetPath(path, cur);
+    this.activePath = tracked.activePath;
+    this.pathIndex = tracked.pathIndex;
   }
 
   /** Avanza por la ruta actual; true si llegó al final. */
   private followPath(dt: number, speed: number): boolean {
     const target = this.activePath[this.pathIndex];
     if (!target) return true;
-    const tx = target.x + 0.5;
-    const ty = target.y + 0.5;
-    const dx = tx - this.pos.x;
-    const dy = ty - this.pos.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist < 0.08) {
+    const result = moveToward(this.pos, target, dt, speed);
+    this.pos = result.pos;
+    this.facing = result.facing;
+    if (result.arrived) {
       this.pathIndex++;
       return this.pathIndex >= this.activePath.length;
     }
-    this.facing = Math.atan2(dy, dx);
-    const step = Math.min(speed * dt, dist);
-    this.pos.x += (dx / dist) * step;
-    this.pos.y += (dy / dist) * step;
     return false;
   }
 }

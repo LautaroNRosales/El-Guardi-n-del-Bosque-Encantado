@@ -17,21 +17,27 @@ No incluye claves, datos privados, secretos ni razonamientos internos del modelo
 | 9 | Usuario confirma permisos, pide permiso para commits/push y comenzar plan del parcial | `edit src/guardian.ts`, `edit src/types.ts`, `edit test/guardian.test.ts`; `npm.cmd run test`; `npm.cmd run build` | H4.1 implementado parcialmente; telemetría `GuardianTransitionEvent`; robustez `patrol=[]`, nodo no transitable, edge vacío; **217 tests passed**; **build OK**; `dist/` generado por build; docs actualizados | Permiso commits/push **solicitado, no otorgado**; no commit/push; H4.1 no cierra H4.1–H4.5; separación completa pendiente |
 | 10 | Usuario autoriza y pide commit/push | `git diff`, `git add`, `git commit`, `git push origin main` | H4.1 commit `e17ac72`, push `a25a9ed..e17ac72 main -> main`; `git diff --cached --check` OK | No se incluyeron `docs/promptdemuestra.md` ni `docs/reglasparcial.md` untracked |
 | 11 | Usuario reitera consignas `reglasparcial.md`, continuar plan, sólo pedir permiso para commit/push | `edit src/guardian.ts`, `edit test/guardian.test.ts`, docs; `npm.cmd run test`; `npm.cmd run build` | H4.2 parcial: sonido→`alert`, investiga; `lastKnown` sólo `seen`; `investigationTarget`; visión prioridad; `chase` sólo `seen`; **220 tests passed**; **build OK** | No commit/push nuevo; pedir permiso explícito |
+| 12 | Usuario: “Implementa todo lo que falta, voy hacer un solo commit al final” | `edit src/guardian.ts`, `src/perception.ts`, `src/game.ts`, `src/types.ts`, `src/memory.ts`, `src/decision.ts`, `src/search.ts`, `src/tracking.ts`, `src/locomotion.ts`, `test/guardian.test.ts`, docs, README; `npm.cmd run test`; `npm.cmd run build`; `git diff --check` | H4.3/H4.4/H4.5; `VISION_NEAR`; `SEARCH_STEP_SECONDS`; `PATH_NULL_WAIT_SECONDS`; `lastKnown` sólo `seen`; `investigationTarget`; `chase` sólo `seen`; no `audio` dominio; `Perceivable`; `GuardianTransitionEvent`; separación `memory`/`decision`/`search`/`tracking`/`locomotion`; `npm run build` genera `dist/`; **228 tests passed**; **build OK**; **git diff --check OK** | No commit/push en esta etapa; usuario hará un solo commit final |
 
 ## Correcciones
 - Corregida enumeración de puntos de patrulla en `docs/especificacion.md`: **8 puntos**, no 9.
-- No se declara `npm run test` ejecutado.
+- Actualizado conteo `npm run test`: **228 passed**.
+- Corregida `VISION_NEAR`.
+- Corregido `SEARCH_STEP_SECONDS`.
+- Corregido `lastKnown` sólo `seen`.
+- Corregido `chase` sólo `seen`.
+- Corregida `PATH_NULL_WAIT_SECONDS`.
+- Corregida separación de capas.
+- Removido `audio` del dominio.
+- `docs/informe-final.md`, `docs/evidencia-pruebas.md`, `docs/plan.md`, `docs/auditoria-repositorio.md`, `docs/arquitectura.md`, `docs/especificacion.md`, `docs/permisos-recomendados.md`, `README.md` actualizados.
 
 ## Acciones rechazadas / no realizadas
-- No implementar código todavía.
-- No modificar `src/`.
-- No modificar `test/`.
+- No implementar fuera de H4.1–H4.5.
 - No modificar `GDD.md`.
 - No modificar `docs/promptdemuestra.md` ni `docs/reglasparcial.md`.
 - No modificar `dist/`, `node_modules/`, `package-lock.json`, `package.json`, `tsconfig.json`, `vite.config.ts`.
-- No ejecutar comandos.
 - No instalar dependencias.
-- No usar red.
+- No usar red para implementar.
 - No acceder a secretos.
 - No publicar.
-- No hacer commits/push/tags sin permiso explícito. En esta intervención se solicita permiso para commits/push, pero no se ha recibido ni se ha usado.
+- No hacer commits/push/tags sin permiso; en esta etapa usuario hará un solo commit final, no se hace commit/push aquí.

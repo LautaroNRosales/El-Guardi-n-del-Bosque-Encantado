@@ -13,7 +13,7 @@ Permitido sólo con aprobación humana:
 
 ## Nivel 3 — implementación
 Permitido sólo con alcance aprobado y lista de archivos:
-- editar `src/` y `test/` sólo según `docs/plan.md`; permiso humano registrado para `src/guardian.ts`, `src/types.ts`, `test/guardian.test.ts`, comandos `npm run test`/`npm run build`;
+- editar `src/` y `test/` sólo según `docs/plan.md`; permiso humano registrado para `src/guardian.ts`, `src/perception.ts`, `src/game.ts`, `src/types.ts`, `src/memory.ts`, `src/decision.ts`, `src/search.ts`, `src/tracking.ts`, `src/locomotion.ts`, `test/guardian.test.ts`, `README.md`, `docs/*`, comandos `npm run test`/`npm run build`;
 - cambios pequeños y revisables;
 - revisar cada diff antes de continuar;
 - no modificar `dist/`, `node_modules/`, `package-lock.json`, `package.json`, `tsconfig.json`, `vite.config.ts` sin consultar.
@@ -23,7 +23,7 @@ Permitidos sólo si están documentados o autorizados:
 - `npm run test`
 - `npm run build`
 - `npm run dev` / `npm run preview` sólo con aprobación para ejecución local
-No permitido: `npm install`, `npm ci`, `npm publish`, comandos no documentados, red, publicación, acceso a secretos, eliminación, commits, push, merges, tags.
+No permitido: `npm install`, `npm ci`, `npm publish`, comandos no documentados, red para implementar, publicación, acceso a secretos, eliminación, commits/push/tags sin permiso. Usuario autoriza un solo commit final; esta intervención no hace commit/push.
 
 ## Fuera de alcance permanente
 - no agregar dependencias;

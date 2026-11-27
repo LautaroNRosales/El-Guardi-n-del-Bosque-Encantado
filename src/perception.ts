@@ -4,6 +4,7 @@ import {
   VISION_FAR,
   VISION_HALF_ANGLE_DEG,
   VISION_MID,
+  VISION_NEAR,
 } from './config';
 import { Grid } from './grid';
 import type { Pos } from './types';
@@ -30,7 +31,7 @@ export interface PerceptionResult {
 /**
  * ¿Puede el guardián VER al jugador?
  * - Dentro del cono de 90° (semángulo 45°) orientado a `facing`.
- * - Distancia: ≤2 celdas incluso agachado; ≤5 seguro; ≤8 solo de pie y sin obstáculos.
+ * - Distancia: ≤2 celdas incluso agachado; ≤5 seguro de pie; ≤8 solo de pie y sin obstáculos.
  * - Escondido en arbusto = invisible.
  * - La línea de visión queda bloqueada por árboles, rocas y altares.
  */
@@ -51,10 +52,11 @@ export function canSee(
 
   if (target.hidden) return false; // escondido: indetectable
 
-  if (dist > VISION_MID) {
-    // Rango lejano (5–8): solo de pie y sin obstáculos de por medio.
-    if (target.crouching) return false;
+  if (target.crouching && dist > VISION_NEAR) {
+    // Agachado reduce visibilidad; cercano ≤2 detecta incluso agachado.
+    return false;
   }
+  if (dist > VISION_MID && target.crouching) return false;
   return grid.losClear(guardianPos.x, guardianPos.y, target.pos.x, target.pos.y);
 }
 

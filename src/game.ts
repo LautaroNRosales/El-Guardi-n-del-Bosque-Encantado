@@ -94,6 +94,11 @@ export class Game {
     this.graph = buildWaypointGraph(this.map); // puede tallar el bosque y abrir paso
     this.player = new Player(this.map.start);
     this.guardian = new Guardian(this.grid, this.graph);
+    this.guardian.onTransition = (event) => {
+      // Audio/render fuera del dominio; telemetría observable se consume en capa de juego.
+      if (event.from !== event.to && event.to === 'alert') audio.alertSting();
+      if (event.from !== event.to && event.to === 'chase') audio.chaseSting();
+    };
     this.altarsLit.clear();
     this.playTime = 0;
     this.prevPortalOpen = false;

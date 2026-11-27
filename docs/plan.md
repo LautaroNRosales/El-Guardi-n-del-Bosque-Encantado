@@ -1,20 +1,22 @@
 # Plan
 
 ## Estado
-- No se implementa código en esta etapa.
-- Se crea infraestructura documental para cumplir `docs/reglasparcial.md`.
-- Baseline Git/commit no verificado; no se ejecutaron comandos.
-- Ambigüedades confirmadas por el humano. Requiere aprobación humana explícita de permisos, lista de archivos y comandos antes de escribir `src/` o `test/`.
+H4.1–H4.5 implementados. Código pequeño, revisable, con pruebas. Validación `npm.cmd run test` → **228 passed**; `npm.cmd run build` → **OK**. No se hace commit ni push en esta intervención; usuario hará un solo commit final. Baseline previa `a25a9ed`; commits previos `e17ac72`, `e33ab4d`; commit final pendiente.
 
 ## Reformulación de proceso
 
-### Ya realizado
+### Realizado
 1. Exploración read-only inicial.
 2. Confirmación humana de constantes y puntos de patrulla.
-3. Verificación contra `docs/reglasparcial.md`.
-4. Creación/actualización de artefactos obligatorios.
+3. Confirmación de ambigüedades.
+4. Verificación contra `docs/reglasparcial.md`.
+5. Artefactos obligatorios creados/actualizados.
+6. Permisos mínimos y control humano.
+7. Implementación H4.1–H4.5 + pruebas.
+8. Validación `npm.cmd run test`, `npm.cmd run build`.
+9. Evidencia y revisión final actualizadas.
 
-### Artefactos creados
+### Artefactos
 - `AGENTS.md`
 - `docs/arquitectura.md`
 - `docs/permisos-recomendados.md`
@@ -26,69 +28,64 @@
 - `docs/informe-final.md`
 
 ### `GDD.md`
-No modificado. Ya existe; antes de implementar confirmar que `docs/especificacion.md` no contradice `GDD.md`, `specs/*` ni `docs/reglasparcial.md`.
+No modificado. Confirmar que `docs/especificacion.md` no contradice `GDD.md`, `specs/*`, `docs/reglasparcial.md`. `docs/promptdemuestra.md` punto de partida.
 
 ### Permisos
-Ver `docs/permisos-recomendados.md`. Antes de escritura en código, aprobar matriz, archivos y comandos. No dependencias/red/publicación/secretos.
+Ver `docs/permisos-recomendados.md`. Permiso humano para `src/`/`test/`, `npm run test`, `npm run build`. No dependencias, no red para implementar, no publicación, no secretos. No commit/push en esta etapa; usuario hará un solo commit final.
 
 ---
 
 ## Plan incremental H4.1–H4.5
 
 ### H4.1 — Patrullar puntos cíclicos
-**Cambio mínimo:** robustez de patrulla; emitir telemetría por transición; conservar `waypoints` y puntos confirmados; no atravesar obstáculos.
-**Archivos aplicados:** `src/guardian.ts`, `src/types.ts`, `test/guardian.test.ts`. `src/waypoints.ts` no requirió cambios.
-**Verificación:** `npm.cmd run test` → 217 passed; `npm.cmd run build` → `tsc --noEmit && vite build` OK; pruebas H4.1: `patrol_edge_selected`, `patrol_node_reached`, destino inaccesible, `patrol=[]`.
-**Riesgo:** romper `patrolNodeIndex`, `edgePath`, `pathGoalKey`, `activePath`.
-**Condición de detención:** no hay `graph.patrol`, nodo no transitable, ruta no reproducible, schema de telemetría no aprobado.
-**Pendiente:** commit/push sólo con permiso explícito; separación completa de capas no finalizada.
+**Cambio:** robustez; telemetría; puntos confirmados; no obstáculos; `patrol=[]`; ciclo; `edgePath`; `navigationMode`.
+**Archivos:** `src/guardian.ts`, `src/types.ts`, `test/guardian.test.ts`.
+**Verificación:** `npm.cmd run test` → 228; `npm.cmd run build` OK; `patrol_edge_selected`, `patrol_node_reached`, `patrol_cycle_completed`, destino inaccesible, `patrol=[]`.
+**Riesgo/condición:** `patrolNodeIndex`, `edgePath`, `pathGoalKey`, `activePath`; sin punto válido no avanzar sobre obstáculo; no bloqueo.
 
 ### H4.2 — Investigar sonido o última posición conocida
-**Cambio mínimo:** separar memoria; `investigationTarget`; visión prioridad; `alert` no confirma `chase` sólo por sonido.
-**Archivos aplicados:** `src/guardian.ts`, `test/guardian.test.ts`. `src/types.ts` ya tenía `investigationTarget`; `src/perception.ts` no requirió cambios.
-**Verificación:** `npm.cmd run test` → 220 passed; `npm.cmd run build` OK; sonido sin visión → `alert`; no `lastKnown` por sonido; visión + sonido → visión gana; no percepción → `lastKnown` conservado.
-**Riesgo:** contradicción restante en `p.heard` para re-cue durante `alert`; sonido en `search` pendiente H4.4.
-**Condición de detención:** no está definido qué es percepción válida ni si sonido actualiza `lastKnown`.
+**Cambio:** `alert`; investigar; `investigationTarget`; `memory.ts`; `lastKnown` sólo `seen`; visión prioridad; no `chase` sólo sonido; sonido en `search`.
+**Archivos:** `src/guardian.ts`, `src/memory.ts`, `src/decision.ts`, `src/types.ts`, `test/guardian.test.ts`.
+**Verificación:** sonido sin visión→`alert`; no `lastKnown` por sonido; visión+sonido→visión gana; no percepción→`lastKnown`; `ALERT_CONFIRM_SECONDS`.
+**Riesgo/condición:** percepción válida definida; `lastKnown` no por sonido; fuente inaccesible.
 
 ### H4.3 — Persecución con percepción visual válida
-**Cambio mínimo:** `chase` sólo con `seen=true` válido; recalcular/conservar ruta; `PATH_NULL_WAIT_SECONDS`.
-**Archivos previstos (no aplicados):** `src/perception.ts`, `src/guardian.ts`, `src/pathfinding.ts`, `src/types.ts`, `test/guardian.test.ts`.
-**Verificación:** `seen` válido → `chase`; LOS bloqueado/no percepción no; `REPATH_SECONDS=0.5`; `path=null`; no obstáculos. `npm run test`.
-**Riesgo:** `p.seen || p.heard`, `VISION_NEAR`, postura/LOS.
-**Condición de detención:** criterio visual no definido; permiso no dado.
+**Cambio:** `chase` sólo `seen=true`; `canConfirmChase`/`canReacquireChase`; `VISION_NEAR`; LOS/postura; `lastKnown` sólo visión; recalcular/conservar; `REPATH_SECONDS`; `PATH_NULL_WAIT_SECONDS`; `GUARDIAN_CHASE_SPEED`; `CAPTURE_DISTANCE`; `search` en `PATH_NULL_WAIT_SECONDS`/`TRAIL_LOST_SECONDS`.
+**Archivos:** `src/guardian.ts`, `src/perception.ts`, `src/search.ts`, `src/tracking.ts`, `src/locomotion.ts`, `src/decision.ts`, `test/guardian.test.ts`.
+**Verificación:** `seen`→`chase`; LOS bloqueado no; `hidden` no; agachado ≤`VISION_NEAR`; `path=null`; inaccesible; re-percepción; no obstáculos.
+**Riesgo/condición:** no confirmar `chase` por sonido; no `lastKnown` sin `seen`; destino inaccesible.
 
 ### H4.4 — Buscar durante tiempo limitado al perder visión
-**Cambio mínimo:** `search` BFS por anillos; `SEARCH_SECONDS=10`; `SEARCH_RADIUS=5`; `TRAIL_LOST_SECONDS=3`; `SEARCH_STEP_SECONDS=0.4`; saltar inaccesibles; `return`.
-**Archivos previstos (no aplicados):** `src/guardian.ts`, `src/pathfinding.ts`, `src/types.ts`, `src/config.ts`, `test/guardian.test.ts`.
-**Verificación:** `chase` pierde visión → `search`; barrido; no re-percepción; tiempo agotado → `return`; celdas inalcanzables; re-percepción. `npm run test`.
-**Riesgo:** `p.seen || p.heard`, `lastKnown` nulo, centro no transitable.
-**Condición de detención:** sonido en `search` no especificado; schema telemetría.
+**Cambio:** `search`; `TRAIL_LOST_SECONDS=3`; `SEARCH_SECONDS=10`; `SEARCH_RADIUS=5`; `SEARCH_STEP_SECONDS=0.4`; BFS por anillos; `bfsArea`; `GUARDIAN_SEARCH_SPEED`; saltar inalcanzables; `return`; re-percepción visual→`chase`; sonido→`alert`; no pisar `lastKnown`.
+**Archivos:** `src/guardian.ts`, `src/search.ts`, `src/pathfinding.ts`, `src/config.ts`, `test/guardian.test.ts`.
+**Verificación:** `chase`→`search`; barrido; no re-percepción; tiempo→`return`; inalcanzables; re-percepción; sonido re-cue.
+**Riesgo/condición:** `lastKnown` nulo; centro no transitable; no bloqueo; `SEARCH_STEP_SECONDS` no sustituye `SEARCH_SECONDS`.
 
-### H4.5 — Regresar a punto de patrulla válido
-**Cambio mínimo:** `return` a `nearestPatrolNode` válido; `GUARDIAN_RETURN_SPEED`; `PATH_NULL_WAIT_SECONDS`; `patrol`.
-**Archivos previstos (no aplicados):** `src/guardian.ts`, `src/waypoints.ts`, `src/pathfinding.ts`, `test/guardian.test.ts`.
-**Verificación:** `alert` timeout/`search` timeout/`path_null` → `return`; nodo transitable; ruta; llegada → `patrol`. `npm run test`.
-**Riesgo:** `graph.patrol=[]`, target no transitable, `path=null`.
-**Condición de detención:** no hay punto de patrulla válido; permiso no dado.
+### H4.5 — Regresar a un punto de patrulla válido
+**Cambio:** `return`; `nearestPatrolNode`; nodo transitable; `PATH_NULL_WAIT_SECONDS`; `GUARDIAN_RETURN_SPEED`; no atravesar; no bloqueo; `return`→`patrol`; `patrolNodeIndex`; `patrol=[]`; `return_target_inaccessible`; `return_path_null_timeout`.
+**Archivos:** `src/guardian.ts`, `src/search.ts`, `src/waypoints.ts`, `src/pathfinding.ts`, `test/guardian.test.ts`.
+**Verificación:** `alert`/`search`/`path_null`→`return`; nodo transitable; ruta; llegada→`patrol`; inaccesible.
+**Riesgo/condición:** `patrol=[]`; target no transitable; `path=null`; no punto válido; no bloqueo.
 
 ---
 
-## Orden de ejecución futuro
-1. Aprobar `docs/especificacion.md`, ambigüedades, schema telemetría, lista de archivos, permisos.
-2. Verificar baseline/commit (consultar antes de ejecutar Git).
-3. H4.1; prueba relacionada; `npm run test`; revisar diff.
-4. H4.2; prueba; `npm run test`; revisar diff.
-5. H4.3; prueba; `npm run test`; revisar diff.
-6. H4.4; prueba; `npm run test`; revisar diff.
-7. H4.5; prueba; `npm run test`; revisar diff.
-8. `npm run build`.
-9. Completar `docs/evidencia-pruebas.md`, `docs/registro-intervencion.md`, `docs/informe-final.md`.
+## Separación
+- Percepción: `src/perception.ts`.
+- Memoria: `src/memory.ts`.
+- Decisión: `src/decision.ts` + FSM.
+- Búsqueda: `src/search.ts`, `src/pathfinding.ts`, `src/waypoints.ts`.
+- Seguimiento: `src/tracking.ts`.
+- Locomoción: `src/locomotion.ts`.
+- `Guardian` facade/orquestador; no audio; no DOM; no Phaser; `game.ts` audio/render adapter.
+- `Guardian.update` `Perceivable`.
 
-## Evidencia pendiente
-`docs/evidencia-pruebas.md`. No se declara criterio cumplido sin evidencia reproducible.
-
-## Registro
-`docs/registro-intervencion.md`. Registrar instrucción, acción/tool, resultado observable, decisión humana, correcciones, acciones rechazadas. Sin secretos ni razonamientos internos.
+## Orden de ejecución
+1. Confirmar espec/ambigüedades/permisos. Realizado.
+2. Verificar baseline. Realizado previo; no nuevo commit.
+3. H4.1–H4.5 con prueba relacionada + `npm run test` + diff. Realizado.
+4. `npm run build`. Realizado.
+5. `docs/evidencia-pruebas`, `docs/registro-intervencion`, `docs/informe-final`. Realizado.
+6. Usuario hace un solo commit final; identificar hash; no push sin permiso.
 
 ## Condiciones de detención
-Detenerse si falta decisión de diseño, permiso, evidencia, comando documentado/autorizado, criterio verificable, caso límite, condición de detención, punto de patrulla válido, percepción válida definida, schema de telemetría, o si validación falla sin hipótesis clara. No inventar solución; registrar y consultar.
+Detenerse si falta decisión de diseño, permiso, evidencia, comando documentado/autorizado, criterio verificable, caso límite, condición de detención, punto de patrulla válido, percepción válida, schema telemetría, o validación falla sin hipótesis clara. No inventar; registrar y consultar. No commits/push sin permiso.
