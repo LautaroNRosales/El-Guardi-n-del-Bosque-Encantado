@@ -140,3 +140,50 @@ describe('H4.1 patrulla cíclica + telemetría', () => {
     expect(guardian.transitions.some((e) => e.event === 'patrol_no_valid_node')).toBe(true);
   });
 });
+
+describe('H4.2 investigar sonido / última posición conocida', () => {
+  it('sonido sin visión dispara alerta, investiga, pero NO actualiza lastKnown ni confirma chase', () => {
+    const { guardian, player } = makeWorld(false);
+    player.pos = { x: -0.5, y: 4.5 }; // fuera del cono, dentro de audición
+    player.noiseLevel = 1;
+    guardian.lastKnown = { x: 3, y: 3 };
+
+    guardian.update(1 / 60, player, 'astar', 'waypoints');
+
+    expect(guardian.state).toBe('alert');
+    expect(guardian.lastKnown).toEqual({ x: 3, y: 3 }); // no se pisa por sonido
+    expect(guardian.investigationTarget).toEqual({ x: -1, y: 4 });
+    expect(guardian.transitions.some((e) => e.event === 'auditory_perception' && e.hito === 'H4.2')).toBe(true);
+
+    guardian.update(1 / 60, player, 'astar', 'waypoints');
+    expect(guardian.state).toBe('alert'); // sonido no confirma persecución
+  });
+
+  it('visión tiene prioridad sobre sonido y sí actualiza lastKnown', () => {
+    const { guardian, player } = makeWorld(false);
+    player.pos = { x: 1.5, y: 4.5 };
+    player.noiseLevel = 6; // seen=true + heard=true
+    guardian.lastKnown = { x: 3, y: 3 };
+
+    guardian.update(1 / 60, player, 'astar', 'waypoints');
+
+    expect(guardian.state).toBe('alert');
+    expect(guardian.lastKnown).toEqual({ x: 1, y: 4 });
+    expect(guardian.investigationTarget).toBeNull();
+
+    guardian.update(1 / 60, player, 'astar', 'waypoints');
+    expect(guardian.state).toBe('chase'); // H4.3: visión válida confirma
+  });
+
+  it('última posición conocida no cambia sin percepción válida', () => {
+    const { guardian, player } = makeWorld(false);
+    guardian.lastKnown = { x: 2, y: 2 };
+    player.pos = { x: 8, y: 8 }; // fuera de visión y sin ruido
+    player.noiseLevel = 0;
+
+    guardian.update(1 / 60, player, 'astar', 'waypoints');
+
+    expect(guardian.state).toBe('patrol');
+    expect(guardian.lastKnown).toEqual({ x: 2, y: 2 });
+  });
+});

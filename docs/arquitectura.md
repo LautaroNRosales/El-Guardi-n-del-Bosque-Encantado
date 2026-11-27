@@ -27,8 +27,8 @@
 ## Límites actuales
 - `src/guardian.ts` combina percepción, memoria, decisión, búsqueda, seguimiento, locomoción y audio.
 - `src/guardian.ts` importa `audio`; `src/audio.ts` usa `window` y WebAudio.
-- `lastKnown` actualmente se actualiza si `seen || heard`; no cumple plenamente con visión prioridad + sólo percepción válida.
-- `p.seen || p.heard` actualmente puede confirmar `chase`; revisar contra `specs/persecucion.md`.
+- H4.1/H4.2 reformula `lastKnown`: sólo `seen`; `investigationTarget` para sonido; `chase` sólo con `seen`.
+- `updateSearch`/`updateReturn` re-cue sólo con `seen`.
 - `VISION_NEAR` existe pero no se usa en `src/perception.ts`.
 - `SEARCH_STEP_SECONDS` existe pero no se usa en `src/guardian.ts`.
 - H4.1 añade telemetría observable `GuardianTransitionEvent` para transiciones; F2/audio/estado siguen sin sustituir eventos.
@@ -36,7 +36,7 @@
 ## Arquitectura objetivo para H4.1–H4.5
 - Dominio puro, sin Phaser/DOM/APIs del navegador.
 - `perception`: pureza, `PerceptionInput`/`PerceptionResult`, sin audio ni render.
-- `memory`: `lastKnown`, `investigationTarget`, `trailTimer`, actualización sólo con percepción válida.
+- `memory`: `lastKnown`, `investigationTarget`, `trailTimer`; `lastKnown` sólo `seen`, sonido `investigationTarget`.
 - `decision`: FSM + eventos + guardas; sin `window`, audio, render.
 - `search`: A*/BFS/BFS-area; sin UI.
 - `tracking`: cálculo/conservación/recálculo de ruta; sin render.

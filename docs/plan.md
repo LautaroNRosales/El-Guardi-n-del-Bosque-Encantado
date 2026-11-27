@@ -45,9 +45,9 @@ Ver `docs/permisos-recomendados.md`. Antes de escritura en código, aprobar matr
 
 ### H4.2 — Investigar sonido o última posición conocida
 **Cambio mínimo:** separar memoria; `investigationTarget`; visión prioridad; `alert` no confirma `chase` sólo por sonido.
-**Archivos previstos (no aplicados):** `src/perception.ts`, `src/guardian.ts`, `src/types.ts`, `src/config.ts`, `test/guardian.test.ts`.
-**Verificación:** sonido sin visión → `alert`; visión + sonido → visión gana; `lastKnown` sólo cambia con percepción válida; fuente inaccesible; `ALERT_CONFIRM_SECONDS`. `npm run test`.
-**Riesgo:** contradicción actual `seen || heard`, `lastKnown` por sonido.
+**Archivos aplicados:** `src/guardian.ts`, `test/guardian.test.ts`. `src/types.ts` ya tenía `investigationTarget`; `src/perception.ts` no requirió cambios.
+**Verificación:** `npm.cmd run test` → 220 passed; `npm.cmd run build` OK; sonido sin visión → `alert`; no `lastKnown` por sonido; visión + sonido → visión gana; no percepción → `lastKnown` conservado.
+**Riesgo:** contradicción restante en `p.heard` para re-cue durante `alert`; sonido en `search` pendiente H4.4.
 **Condición de detención:** no está definido qué es percepción válida ni si sonido actualiza `lastKnown`.
 
 ### H4.3 — Persecución con percepción visual válida

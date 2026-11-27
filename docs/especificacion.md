@@ -124,7 +124,7 @@ Objetivo: conservar esos nombres salvo aprobación; separar decisión de efectos
 **Acción:** girar hacia fuente; investigar celda más cercana transitable; calcular ruta; mover; no confirmar `chase` sólo por sonido.
 
 **Visión prioridad:** si `seen=true`, gana sobre `heard=true`.
-**Última posición conocida:** sólo cambia ante percepción válida. Sonido no debe inventar posición exacta; separar `investigationTarget` de `lastKnown` visual. **Pendiente confirmar schema.**
+**Última posición conocida:** sólo cambia ante percepción válida. Sonido no debe inventar posición exacta; `investigationTarget` separado de `lastKnown` visual.
 **Datos permitidos:** source cell, `noiseLevel`, `lastKnown`, `investigationTarget`, `disturbance`, `pos`, `facing`, `grid`, `dt`, constantes.
 **Datos prohibidos:** hidden sin regla, input crudo, render/audio, `Player` completo, altar/portal, seed, UI.
 
@@ -219,10 +219,9 @@ No incluir secretos, datos privados, input no relacionado ni razonamientos inter
 Cada hito requiere prueba automática o secuencia manual reproducible con estímulo + resultado observable/probado, transición, ruta válida, memoria conservada, fallo explícito ante destino inaccesible, camino principal + caso límite, comando, resultado, commit/versión.
 
 ## Brechas actuales
-- `lastKnown` actualmente se actualiza con `seen || heard`.
-- `alert` actualmente `p.seen || p.heard` puede pasar a `chase`.
-- `updateSearch` actualmente `p.seen || p.heard` puede pasar a `chase`.
-- `VISION_NEAR` no se usa.
-- `SEARCH_STEP_SECONDS` no se usa.
-- H4.1 añade telemetría por transición; schema propuesto `GuardianTransitionEvent`; pendiente validar contra pruebas y aprobación final.
-- no hay separación completa de capas; `Guardian` combina responsabilidades y importa `audio`.
+- H4.1/H4.2 reformulado: `lastKnown` sólo con `seen`; `investigationTarget` para sonido; `chase` sólo con `seen`.
+- `VISION_NEAR` no se usa todavía.
+- `SEARCH_STEP_SECONDS` no se usa todavía.
+- `updateSearch` re-cue sólo con `seen`; sonido en `search` no pisa `lastKnown`; no se declara re-investigación sonora completa.
+- H4.1/H4.2 añaden telemetría por transición; schema `GuardianTransitionEvent`; pendiente validar H4.3–H4.5 y revisión final.
+- no hay separación completa de capas; `Guardian` combina responsabilidades e importa `audio`.

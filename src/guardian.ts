@@ -54,6 +54,8 @@ export class Guardian {
   /** TRUE cuando toca al jugador (el juego decide la derrota). */
   caughtPlayer = false;
   lastKnown: CellCoord | null = null;
+  /** Objetivo de investigación por sonido; NO es última posición visual conocida. */
+  investigationTarget: CellCoord | null = null;
   /** Telemetría observable de transiciones; no incluye datos privados. */
   transitions: GuardianTransitionEvent[] = [];
   onTransition: GuardianTransitionSink | null = null;
@@ -138,12 +140,16 @@ export class Guardian {
       this.grid,
     );
 
-    if (perception.seen || perception.heard) {
-      this.lastKnown = {
-        x: Math.floor(player.pos.x),
-        y: Math.floor(player.pos.y),
-      };
+    const playerCell = { x: Math.floor(player.pos.x), y: Math.floor(player.pos.y) };
+    if (perception.seen) {
+      // Visión prioridad sobre sonido. lastKnown sólo cambia con percepción visual válida.
+      this.lastKnown = playerCell;
+      this.investigationTarget = null;
       this.trailTimer = 0;
+    } else if (perception.heard) {
+      // Sonido re-cue para investigar; NO actualiza lastKnown visual.
+      this.investigationTarget = playerCell;
+      this.trailTimer += dt;
     } else {
       this.trailTimer += dt;
     }
@@ -184,12 +190,15 @@ export class Guardian {
     navigationMode: NavigationMode,
   ): void {
     if (p.seen || p.heard) {
-      this.startAlert(this.lastKnown!, false);
+      const source = p.seen
+        ? this.lastKnown!
+        : this.investigationTarget!;
+      this.startAlert(source, false, !p.seen, p.seen ? 'visual_perception' : 'auditory_perception');
       return;
     }
     const disturbance = this.disturbanceQueue.shift();
     if (disturbance) {
-      this.startAlert(disturbance, true);
+      this.startAlert(disturbance, true, true, 'disturbance');
       return;
     }
     if (navigationMode === 'waypoints') {
@@ -215,9 +224,9 @@ export class Guardian {
       this.facing = rotateToward(this.facing, targetAngle, 4.2 * dt);
     }
 
-    // Confirmación → persecución.
-    if (p.seen || p.heard) {
-      this.setState('chase', 'alert_confirm_perception', 'p.seen || p.heard', 'confirmación de percepción');
+    // Confirmación visual válida → persecución. Sonido no confirma chase por sí solo.
+    if (p.seen) {
+      this.setState('chase', 'alert_confirm_visual', 'p.seen', 'confirmación visual válida', { hito: 'H4.3' });
       this.repathTimer = 0;
       this.pathNullTimer = 0;
       this.pathGoalKey = null;
@@ -307,8 +316,8 @@ export class Guardian {
     p: PerceptionResult,
     searchAlgorithm: SearchAlgorithm,
   ): void {
-    if (p.seen || p.heard) {
-      this.setState('chase', 'search_reacquire_perception', 'p.seen || p.heard', 're-percepción durante búsqueda');
+    if (p.seen) {
+      this.setState('chase', 'search_reacquire_visual', 'p.seen', 're-percepción visual durante búsqueda', { hito: 'H4.3' });
       this.repathTimer = 0;
       this.pathGoalKey = null;
       this.activePath = [];
@@ -359,8 +368,8 @@ export class Guardian {
     p: PerceptionResult,
     searchAlgorithm: SearchAlgorithm,
   ): void {
-    if (p.seen || p.heard) {
-      this.setState('chase', 'return_reacquire_perception', 'p.seen || p.heard', 're-percepción durante retorno');
+    if (p.seen) {
+      this.setState('chase', 'return_reacquire_visual', 'p.seen', 're-percepción visual durante retorno', { hito: 'H4.3' });
       this.repathTimer = 0;
       this.pathGoalKey = null;
       this.activePath = [];
@@ -476,11 +485,20 @@ export class Guardian {
 
   // ------------------------------------------------------------ helpers
 
-  private startAlert(source: CellCoord, isDisturbance: boolean): void {
-    this.setState('alert', isDisturbance ? 'disturbance' : 'perception', isDisturbance ? 'disturbanceQueue' : 'p.seen || p.heard', 'alerta / investigación', { source });
+  private startAlert(
+    source: CellCoord,
+    isDisturbance: boolean,
+    investigate = isDisturbance,
+    event = isDisturbance ? 'disturbance' : 'perception',
+  ): void {
+    this.setState('alert', event, isDisturbance ? 'disturbanceQueue' : 'p.seen || p.heard', 'alerta / investigación', {
+      hito: 'H4.2',
+      source,
+      investigationTarget: source,
+    });
     this.alertTimer = 0;
     this.alertSource = { x: source.x + 0.5, y: source.y + 0.5 };
-    this.alertIsDisturbance = isDisturbance;
+    this.alertIsDisturbance = investigate;
     this.activePath = [];
     this.pathGoalKey = null;
     audio.alertSting();
@@ -577,6 +595,7 @@ export class Guardian {
       pos: { ...this.pos },
       facing: this.facing,
       lastKnown: this.lastKnown ? { ...this.lastKnown } : null,
+      investigationTarget: this.investigationTarget ? { ...this.investigationTarget } : null,
       patrolNodeIndex: this.patrolNodeIndex,
       targetNodeIndex: this.targetNodeIndex,
       pathValid: this.activePath.length > 0,
